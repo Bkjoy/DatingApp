@@ -1,3 +1,22 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-python-multipart>=0.0.9
+# ============================================================
+# Backend (Python / FastAPI + SQLite + WebSockets)
+# Install with: venv/bin/pip install -r backend/requirements.txt
+# ============================================================
+fastapi>=0.115.0          # REST API & WebSocket routing framework
+uvicorn[standard]>=0.30.0 # ASGI server (includes websockets & uvloop)
+python-multipart>=0.0.9   # Multipart form parsing for profile photo uploads
+python-dotenv>=1.0.0      # Loads settings from backend/.env
+
+# Built-in Python standard library used on Backend:
+# - sqlite3 (database), hashlib/hmac/secrets (scrypt password hashing & tokens), smtplib (SMTP OTP)
+
+# ============================================================
+# Frontend (React + Vite SPA) — managed in frontend/package.json
+# Install with: npm --prefix frontend install
+React + Vite SPA
+# ============================================================
+# react@^19.1.0               # Core React UI library
+# react-dom@^19.1.0           # DOM rendering for React
+# lucide-react@^0.511.0       # Icon library used across components
+# vite@^6.3.5                 # Dev server (with /api, /uploads, /ws proxy) & bundler (devDependency)
+# @vitejs/plugin-react@^4.4.1 # React JSX & Fast Refresh plugin for Vite (devDependency)
