@@ -6,16 +6,16 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-
-# Environment variables & secrets (keep .env.example tracked)
+# Environment variables & secrets (keep example templates tracked)
 .env
 .env.*
 !.env.example
-backend/.env.example
-.env.example
+!backend/.env.example
 
-# Local SQLite database & user-uploaded media
+# Local SQLite database & user-uploaded media (created automatically at runtime)
 *.db
 *.db-journal
 *.db-wal
@@ -24,16 +24,20 @@ backend/.env.example
 *.sqlite3
 backend/uploads/
 
-# Node.js / Vite frontend
+# Node.js / Vite frontend (installed & built fresh on Render)
 node_modules/
+frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
 # OS & editor files
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/
 *.swp
