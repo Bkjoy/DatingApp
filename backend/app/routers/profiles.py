@@ -46,7 +46,7 @@ def save_questionnaire(payload: QuestionnaireSubmission, current_user: dict = De
         )
         row = conn.execute("SELECT * FROM users WHERE id = ?", (current_user["id"],)).fetchone()
         log_event(conn, current_user["id"], "questionnaire_completed", {})
-        return {"user": serialize_user(row)}
+        return {"user": serialize_user(row, include_private=True)}
 
 
 @router.put("/profiles/me")
@@ -79,7 +79,7 @@ def update_my_profile(payload: ProfileUpdate, current_user: dict = Depends(requi
         )
         row = conn.execute("SELECT * FROM users WHERE id = ?", (current_user["id"],)).fetchone()
         log_event(conn, current_user["id"], "profile_updated", {})
-        return {"user": serialize_user(row)}
+        return {"user": serialize_user(row, include_private=True)}
 
 
 @router.post("/profiles/me/photo")
@@ -112,7 +112,7 @@ async def upload_profile_photo(
         conn.execute("UPDATE users SET photo_url = ? WHERE id = ?", (photo_url, current_user["id"]))
         row = conn.execute("SELECT * FROM users WHERE id = ?", (current_user["id"],)).fetchone()
         log_event(conn, current_user["id"], "photo_uploaded", {"filename": filename})
-        return {"photo_url": photo_url, "user": serialize_user(row)}
+        return {"photo_url": photo_url, "user": serialize_user(row, include_private=True)}
 
 
 @router.get("/profiles/{user_id}")

@@ -133,11 +133,10 @@ export default function DiscoverView({ currentUser, onMatchCreated, onOpenChat, 
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="filter-bar">
           {locations.length > 1 && (
             <select
-              className="select"
-              style={{ width: 170 }}
+              className="select filter-select"
               value={location}
               onChange={(e) => {
                 const val = e.target.value;
@@ -155,8 +154,7 @@ export default function DiscoverView({ currentUser, onMatchCreated, onOpenChat, 
           )}
 
           <select
-            className="select"
-            style={{ width: 135 }}
+            className="select filter-select"
             value={ageRange}
             onChange={(e) => {
               const val = e.target.value;
@@ -171,7 +169,7 @@ export default function DiscoverView({ currentUser, onMatchCreated, onOpenChat, 
             <option value="46+">46+</option>
           </select>
 
-          <div style={{ width: 220 }}>
+          <div className="filter-search">
             <input
               className="input"
               placeholder="Search interests, city, work..."
@@ -226,16 +224,13 @@ export default function DiscoverView({ currentUser, onMatchCreated, onOpenChat, 
                     e.currentTarget.src = fallbackAvatar(active.name);
                   }}
                 />
-                {(active.match_percentage > 0 ||
-                  active.shared_interests?.length > 0 ||
+                {(active.shared_interests?.length > 0 ||
                   (currentUser.location && active.location?.toLowerCase() === currentUser.location.toLowerCase())) && (
                   <div className="compat-badge">
                     <Sparkles size={13} color="#e11d48" />
-                    {active.match_percentage > 0
-                      ? `${active.match_percentage}% Match`
-                      : active.shared_interests?.length
-                        ? `${active.shared_interests.length} shared interest${active.shared_interests.length > 1 ? "s" : ""}`
-                        : "Same City"}
+                    {active.shared_interests?.length
+                      ? `${active.shared_interests.length} shared interest${active.shared_interests.length > 1 ? "s" : ""}`
+                      : "Same City"}
                   </div>
                 )}
                 <div className="photo-overlay">

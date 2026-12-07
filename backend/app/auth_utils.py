@@ -55,7 +55,7 @@ def get_user_by_token(conn: sqlite3.Connection, token: str) -> dict | None:
     ).fetchone()
     if not row:
         return None
-    return serialize_user(row)
+    return serialize_user(row, include_private=True)
 
 
 def require_current_user(authorization: str | None = Header(default=None)) -> dict:

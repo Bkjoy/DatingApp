@@ -207,15 +207,14 @@ export default function ChatRequestsView({ currentUser, onRequestsCountChanged, 
           </div>
 
           <form
-            style={{ display: "flex", gap: 8 }}
+            className="filter-bar"
             onSubmit={(e) => {
               e.preventDefault();
               loadData(search);
             }}
           >
             <input
-              className="input"
-              style={{ width: 230 }}
+              className="input filter-search"
               placeholder="Search name, city, interests..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}

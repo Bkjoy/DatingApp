@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -287,7 +288,7 @@ function MemberEditorModal({ member, onClose, onSaved }) {
         )}
 
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+          <div className="form-grid-3">
             <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
               Email *
               <input
@@ -323,7 +324,7 @@ function MemberEditorModal({ member, onClose, onSaved }) {
             </label>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
+          <div className="form-grid-4">
             <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
               Age *
               <input
@@ -366,7 +367,7 @@ function MemberEditorModal({ member, onClose, onSaved }) {
             </label>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+          <div className="form-grid-3">
             <label style={{ fontSize: "0.82rem", fontWeight: 600 }}>
               City / Location {isNew ? "*" : ""}
               <input
@@ -545,6 +546,8 @@ export default function OwnerPortal({ onBackToSite, onSiteSettingsChanged }) {
   const [editingMember, setEditingMember] = useState(undefined);
   const [inspectMatch, setInspectMatch] = useState(null);
   const [revealedIds, setRevealedIds] = useState({});
+  const [compatData, setCompatData] = useState(null);
+  const [compatUserFilter, setCompatUserFilter] = useState("all");
   const [banner, setBanner] = useState("");
   const [error, setError] = useState("");
 
@@ -556,8 +559,9 @@ export default function OwnerPortal({ onBackToSite, onSiteSettingsChanged }) {
     setLoading(true);
     setError("");
     try {
-      const res = await api.adminOverview();
+      const [res, compatRes] = await Promise.all([api.adminOverview(), api.adminCompatibility()]);
       setData(res);
+      setCompatData(compatRes);
       if (res.site_settings) {
         setSiteForm({
           app_name: res.site_settings.app_name || "Spark",
@@ -706,7 +710,7 @@ export default function OwnerPortal({ onBackToSite, onSiteSettingsChanged }) {
   return (
     <div className="app-shell">
       <header className="navbar">
-        <div className="navbar-inner">
+        <div className="navbar-inner" style={{ flexWrap: "wrap" }}>
           <div className="brand">
             <div className="brand-icon">
               <ShieldAlert size={20} />
@@ -725,6 +729,10 @@ export default function OwnerPortal({ onBackToSite, onSiteSettingsChanged }) {
             <button type="button" className={`nav-tab ${tab === "matches" ? "active" : ""}`} onClick={() => setTab("matches")}>
               <Heart size={15} />
               Matches ({data?.matches?.length ?? 0})
+            </button>
+            <button type="button" className={`nav-tab ${tab === "compatibility" ? "active" : ""}`} onClick={() => setTab("compatibility")}>
+              <Sparkles size={15} />
+              Compatibility
             </button>
             <button type="button" className={`nav-tab ${tab === "reports" ? "active" : ""}`} onClick={() => setTab("reports")}>
               <ShieldAlert size={15} />
@@ -1000,6 +1008,103 @@ export default function OwnerPortal({ onBackToSite, onSiteSettingsChanged }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "compatibility" && (
+          <section className="card" style={{ padding: 22 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+              <div>
+                <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+                  <Sparkles size={18} color="#e11d48" />
+                  Owner-Only Compatibility Matrix
+                </h3>
+                <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                  Only you can see every member&apos;s compatibility percentage after they complete the 26 questions
+                </span>
+              </div>
+
+              <select
+                className="select filter-select"
+                value={compatUserFilter}
+                onChange={(e) => setCompatUserFilter(e.target.value)}
+              >
+                <option value="all">All Pairs ({compatData?.pairs?.length ?? 0})</option>
+                {(compatData?.completed_users || []).map((u) => (
+                  <option key={u.id} value={String(u.id)}>
+                    {u.name || u.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {!compatData?.pairs?.length ? (
+              <p style={{ color: "var(--text-muted)", margin: 0 }}>
+                At least 2 members need to complete the 26 compatibility questions to compute pairwise compatibility.
+              </p>
+            ) : (
+              <div style={{ display: "grid", gap: 10 }}>
+                {compatData.pairs
+                  .filter(
+                    (pair) =>
+                      compatUserFilter === "all" ||
+                      String(pair.user_a.id) === compatUserFilter ||
+                      String(pair.user_b.id) === compatUserFilter
+                  )
+                  .map((pair) => (
+                    <div
+                      key={`${pair.user_a.id}-${pair.user_b.id}`}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 12,
+                        padding: 14,
+                        border: "1px solid var(--border)",
+                        borderRadius: 14,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ minWidth: 220, flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>
+                          {pair.user_a.name || pair.user_a.email} &harr; {pair.user_b.name || pair.user_b.email}
+                        </div>
+                        <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 2 }}>
+                          {pair.exact_matches_count}/26 answers aligned ({pair.answer_match_percentage}% exact)
+                          {pair.both_messaged
+                            ? " · Unlocked for both (liked & messaged)"
+                            : pair.is_matched
+                              ? " · Matched (waiting for both to message)"
+                              : " · Not matched yet"}
+                        </div>
+                        {pair.matched_highlights?.length > 0 && (
+                          <div className="tags-row" style={{ marginTop: 8 }}>
+                            {pair.matched_highlights.map((h) => (
+                              <span key={h} className="tag shared" style={{ fontSize: "0.74rem" }}>
+                                {h}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ textAlign: "right" }}>
+                        <span
+                          className="tag"
+                          style={{
+                            background: "#151324",
+                            color: "#fff",
+                            fontSize: "0.9rem",
+                            padding: "6px 12px",
+                          }}
+                        >
+                          {pair.match_percentage}% Match
+                        </span>
+                      </div>
+                    </div>
+                  ))}
               </div>
             )}
           </section>

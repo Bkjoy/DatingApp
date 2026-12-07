@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from ..auth_utils import get_user_by_token, require_current_user
 from ..database import db_session, log_event
 from ..models import MessageCreate
+from ..questionnaire import get_match_compatibility
 
 router = APIRouter(tags=["chat"])
 
@@ -68,14 +69,15 @@ def _save_message(match_id: int, sender_id: int, body: str) -> dict:
 
 @router.get("/api/matches/{match_id}/messages")
 def get_messages(match_id: int, current_user: dict = Depends(require_current_user)) -> dict:
-    """Return chronological chat history for a match."""
+    """Return chronological chat history and gated compatibility info for a match."""
     _verify_match_member(match_id, current_user["id"])
     with db_session() as conn:
         rows = conn.execute(
             "SELECT id, match_id, sender_id, body, created_at FROM messages WHERE match_id = ? ORDER BY id ASC",
             (match_id,),
         ).fetchall()
-    return {"messages": [dict(r) for r in rows]}
+        compat_info = get_match_compatibility(conn, match_id, current_user["id"])
+    return {"messages": [dict(r) for r in rows], **compat_info}
 
 
 @router.post("/api/matches/{match_id}/messages")
@@ -87,8 +89,13 @@ async def send_message_http(
     """Send a chat message via REST and broadcast to any active WebSocket listeners."""
     _verify_match_member(match_id, current_user["id"])
     msg = _save_message(match_id, current_user["id"], payload.body)
-    await room_manager.broadcast(match_id, {"type": "message", "message": msg})
-    return {"message": msg}
+    with db_session() as conn:
+        compat_info = get_match_compatibility(conn, match_id, current_user["id"])
+    await room_manager.broadcast(
+        match_id,
+        {"type": "message", "message": msg, "both_messaged": compat_info["compatibility_unlocked"]},
+    )
+    return {"message": msg, **compat_info}
 
 
 @router.websocket("/ws/chat/{match_id}")
@@ -129,7 +136,12 @@ async def websocket_chat(
             if not text:
                 continue
             msg = _save_message(match_id, user["id"], text[:1000])
-            await room_manager.broadcast(match_id, {"type": "message", "message": msg})
+            with db_session() as conn:
+                compat_info = get_match_compatibility(conn, match_id, user["id"])
+            await room_manager.broadcast(
+                match_id,
+                {"type": "message", "message": msg, "both_messaged": compat_info["compatibility_unlocked"]},
+            )
     except WebSocketDisconnect:
         room_manager.disconnect(match_id, websocket)
     except Exception:

@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import json
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ..auth_utils import require_current_user
 from ..database import db_session, log_event, serialize_user
 from ..models import SwipeRequest
-from ..questionnaire import compute_compatibility
+from ..questionnaire import compute_compatibility, get_match_compatibility
 from .notifications import notification_manager
 
 router = APIRouter(prefix="/api", tags=["matching"])
+
+
+def _parse_answers(row) -> dict:
+    try:
+        return json.loads((row["questionnaire_answers"] if "questionnaire_answers" in row.keys() else "{}") or "{}")
+    except json.JSONDecodeError:
+        return {}
 
 LOOKING_FOR_GENDER_MAP = {
     "women": {"woman"},
@@ -129,19 +137,17 @@ def discover_profiles(
         score, shared = _score_candidate(current_user, profile)
         compat = compute_compatibility(
             current_user.get("questionnaire_answers", {}),
-            profile.get("questionnaire_answers", {}),
+            _parse_answers(row),
         )
-        profile["compatibility_score"] = score + compat["match_percentage"]
         profile["shared_interests"] = shared
-        profile["match_percentage"] = compat["match_percentage"]
-        profile["exact_matches_count"] = compat["exact_matches_count"]
-        profile["matched_highlights"] = compat["matched_highlights"]
-        profile["section_scores"] = compat["section_scores"]
         profile["liked_you"] = row["liked_you_direction"] in {"like", "superlike"}
         profile["liked_you_direction"] = row["liked_you_direction"]
+        profile["_rank"] = (compat["match_percentage"], score + compat["match_percentage"], profile["id"])
         candidates.append(profile)
 
-    candidates.sort(key=lambda item: (item["match_percentage"], item["compatibility_score"], item["id"]), reverse=True)
+    candidates.sort(key=lambda item: item["_rank"], reverse=True)
+    for item in candidates:
+        item.pop("_rank", None)
     return {
         "profiles": candidates,
         "locations": [r["location"] for r in location_rows],
@@ -197,7 +203,7 @@ def suggested_matches(current_user: dict = Depends(require_current_user)) -> dic
         _, shared = _score_candidate(current_user, profile)
         compat = compute_compatibility(
             current_user.get("questionnaire_answers", {}),
-            profile.get("questionnaire_answers", {}),
+            _parse_answers(row),
         )
         if compat["answer_match_percentage"] < 30:
             continue
@@ -205,22 +211,17 @@ def suggested_matches(current_user: dict = Depends(require_current_user)) -> dic
         suggestions.append(
             {
                 "profile": profile,
-                "match_percentage": compat["match_percentage"],
-                "answer_match_percentage": compat["answer_match_percentage"],
-                "exact_matches_count": compat["exact_matches_count"],
-                "matched_highlights": compat["matched_highlights"],
-                "section_scores": compat["section_scores"],
                 "shared_interests": shared,
                 "already_swiped": row["my_direction"],
                 "liked_you": row["liked_you_direction"] in {"like", "superlike"},
                 "liked_you_direction": row["liked_you_direction"],
+                "_rank": (compat["match_percentage"], compat["exact_matches_count"], len(shared)),
             }
         )
 
-    suggestions.sort(
-        key=lambda item: (item["match_percentage"], item["exact_matches_count"], len(item["shared_interests"])),
-        reverse=True,
-    )
+    suggestions.sort(key=lambda item: item["_rank"], reverse=True)
+    for item in suggestions:
+        item.pop("_rank", None)
     return {"suggestions": suggestions, "questionnaire_completed": True}
 
 
@@ -368,12 +369,14 @@ def list_matches(current_user: dict = Depends(require_current_user)) -> dict:
                 """,
                 (row["match_id"],),
             ).fetchone()
+            compat_info = get_match_compatibility(conn, row["match_id"], uid)
             results.append(
                 {
                     "id": row["match_id"],
                     "created_at": row["matched_at"],
                     "partner": serialize_user(row),
                     "last_message": dict(last_msg) if last_msg else None,
+                    **compat_info,
                 }
             )
 

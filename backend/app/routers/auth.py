@@ -56,7 +56,7 @@ def _issue_session_for_email(conn, email: str, default_name: str = "", auth_meth
     return {
         "token": token,
         "is_new_user": is_new_user,
-        "user": serialize_user(user_row),
+        "user": serialize_user(user_row, include_private=True),
     }
 
 
@@ -107,7 +107,7 @@ def register_with_password(payload: RegisterRequest) -> dict:
         return {
             "token": token,
             "is_new_user": True,
-            "user": serialize_user(user_row),
+            "user": serialize_user(user_row, include_private=True),
         }
 
 

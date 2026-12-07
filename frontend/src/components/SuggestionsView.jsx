@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Briefcase, ChevronDown, ChevronUp, Heart, MapPin, RefreshCw, Sparkles, Star, UserPlus, X } from "lucide-react";
+import { Briefcase, Heart, Lock, MapPin, RefreshCw, Sparkles, Star, UserPlus, X } from "lucide-react";
 import { api } from "../api";
 import ChatRequestModal from "./ChatRequestModal";
 
@@ -19,7 +19,6 @@ function fallbackAvatar(name = "Member") {
 export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expandedId, setExpandedId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [matchedModal, setMatchedModal] = useState(null);
   const [chatRequestTarget, setChatRequestTarget] = useState(null);
@@ -58,7 +57,7 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
   if (loading) {
     return (
       <div className="card" style={{ padding: 48, textAlign: "center", color: "var(--text-muted)" }}>
-        Finding your highest-compatibility matches...
+        Finding your suggested matches...
       </div>
     );
   }
@@ -72,13 +71,13 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
             Suggested Matches
           </h2>
           <span style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
-            Shown when at least 30% of your 26 compatibility answers match
+            People recommended from your answers — like and message each other to unlock your Compatibility %
           </span>
         </div>
 
         <button type="button" className="btn btn-secondary" onClick={loadSuggestions}>
           <RefreshCw size={15} />
-          Refresh Suggestions
+          Refresh
         </button>
       </div>
 
@@ -103,9 +102,6 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
         <div className="likes-grid">
           {suggestions.map((item) => {
             const p = item.profile;
-            const isExpanded = expandedId === p.id;
-            const sectionEntries = Object.entries(item.section_scores || {});
-
             return (
               <article key={p.id} className="card profile-card">
                 <div className="profile-photo-wrap" style={{ height: 250 }}>
@@ -118,7 +114,7 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
                   />
                   <div className="compat-badge" style={{ background: "#151324", color: "#fff" }}>
                     <Sparkles size={13} color="#fb7185" />
-                    {item.match_percentage}% Match
+                    Suggested Match
                   </div>
                   <div className="photo-overlay">
                     <h2 style={{ fontSize: "1.32rem" }}>
@@ -132,72 +128,53 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
                 </div>
 
                 <div className="profile-card-body" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <div style={{ display: "flex", gap: 10, fontSize: "0.82rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
-                      {p.location && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <MapPin size={14} />
-                          {p.location}
-                        </span>
-                      )}
-                      {p.occupation && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <Briefcase size={14} />
-                          {p.occupation}
-                        </span>
-                      )}
-                    </div>
-
-                    <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--secondary)" }}>
-                      {item.exact_matches_count}/26 exact
-                    </span>
+                  <div style={{ display: "flex", gap: 10, fontSize: "0.82rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
+                    {p.location && (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <MapPin size={14} />
+                        {p.location}
+                      </span>
+                    )}
+                    {p.occupation && (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <Briefcase size={14} />
+                        {p.occupation}
+                      </span>
+                    )}
                   </div>
 
                   <p style={{ margin: "10px 0 0", fontSize: "0.9rem", lineHeight: 1.5, flex: 1 }}>
                     {p.bio || "Completed compatibility profile"}
                   </p>
 
-                  {item.matched_highlights?.length > 0 && (
+                  {item.shared_interests?.length > 0 && (
                     <div className="tags-row">
-                      {item.matched_highlights.map((h) => (
-                        <span key={h} className="tag shared">
-                          {h}
+                      {item.shared_interests.map((tag) => (
+                        <span key={tag} className="tag shared">
+                          {tag}
                         </span>
                       ))}
                     </div>
                   )}
 
-                  {sectionEntries.length > 0 && (
-                    <div style={{ marginTop: 12 }}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        style={{ width: "100%", padding: "6px 10px", fontSize: "0.8rem", justifyContent: "space-between" }}
-                        onClick={() => setExpandedId(isExpanded ? null : p.id)}
-                      >
-                        <span>Why you match ({item.match_percentage}%)</span>
-                        {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                      </button>
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: "8px 10px",
+                      borderRadius: 10,
+                      background: "var(--surface-muted)",
+                      fontSize: "0.78rem",
+                      color: "var(--text-muted)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Lock size={13} />
+                    Compatibility % unlocks after you both match &amp; message
+                  </div>
 
-                      {isExpanded && (
-                        <div style={{ display: "grid", gap: 8, marginTop: 10, padding: 10, borderRadius: 12, background: "var(--surface-muted)" }}>
-                          {sectionEntries.map(([secName, score]) => (
-                            <div key={secName}>
-                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", fontWeight: 600 }}>
-                                <span>{secName}</span>
-                                <span>{score}%</span>
-                              </div>
-                              <div className="compat-bar-track">
-                                <div className="compat-bar-fill" style={{ width: `${score}%` }} />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div style={{ marginTop: 16, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {item.already_swiped ? (
                       <div
                         className="pill-verified"
@@ -277,7 +254,7 @@ export default function SuggestionsView({ onMatchCreated, onOpenChat }) {
             </div>
             <h2 style={{ margin: "0 0 8px" }}>It&apos;s a Match!</h2>
             <p style={{ margin: "0 0 20px", color: "var(--text-muted)" }}>
-              You and <strong>{matchedModal.partner.name}</strong> liked each other. Start chatting now!
+              You and <strong>{matchedModal.partner.name}</strong> liked each other. Start chatting to unlock your Compatibility %!
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
               <button type="button" className="btn btn-secondary" onClick={() => setMatchedModal(null)}>

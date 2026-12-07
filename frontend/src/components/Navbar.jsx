@@ -66,6 +66,7 @@ export default function Navbar({
       ];
 
   return (
+    <>
     <header className="navbar">
       <div className="navbar-inner">
         <div
@@ -159,7 +160,7 @@ export default function Navbar({
         </div>
       </div>
 
-      {mobileOpen && (
+        {mobileOpen && (
         <nav className="mobile-menu-drawer" aria-label="Mobile menu">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -182,5 +183,28 @@ export default function Navbar({
         </nav>
       )}
     </header>
+
+    {!onboardingLocked && (
+      <nav className="mobile-bottom-nav" aria-label="Mobile bottom navigation">
+        {navItems
+          .filter((item) => item.id !== "profile")
+          .map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`mobile-bottom-btn ${activeTab === item.id ? "active" : ""}`}
+                onClick={() => navigateTab(item.id)}
+              >
+                <Icon size={20} />
+                <span>{item.label}</span>
+                {item.count > 0 && <span className="mobile-bottom-badge">{item.count}</span>}
+              </button>
+            );
+          })}
+      </nav>
+    )}
+    </>
   );
 }

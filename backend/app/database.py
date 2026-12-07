@@ -258,7 +258,7 @@ def init_db() -> None:
         _migrate_notifications_table(conn)
 
 
-def serialize_user(row: sqlite3.Row) -> dict:
+def serialize_user(row: sqlite3.Row, include_private: bool = False) -> dict:
     """Convert a SQLite user row into a JSON-friendly profile dictionary."""
     interests_raw = row["interests"] or "[]"
     try:
@@ -267,18 +267,12 @@ def serialize_user(row: sqlite3.Row) -> dict:
         interests = []
 
     keys = row.keys()
-    answers_raw = row["questionnaire_answers"] if "questionnaire_answers" in keys else "{}"
-    try:
-        questionnaire_answers = json.loads(answers_raw or "{}")
-    except json.JSONDecodeError:
-        questionnaire_answers = {}
-
     location = row["location"] if "location" in keys else ""
     occupation = row["occupation"] if "occupation" in keys else ""
     neighborhood = row["neighborhood"] if "neighborhood" in keys else ""
     questionnaire_completed = bool(row["questionnaire_completed"]) if "questionnaire_completed" in keys else False
 
-    return {
+    result = {
         "id": row["id"],
         "email": row["email"],
         "name": row["name"],
@@ -294,12 +288,21 @@ def serialize_user(row: sqlite3.Row) -> dict:
         "photo_url": row["photo_url"],
         "profile_completed": bool(row["profile_completed"]),
         "questionnaire_completed": questionnaire_completed,
-        "questionnaire_answers": questionnaire_answers,
         "is_verified": bool(row["is_verified"]),
         "is_admin": bool(row["is_admin"]),
         "is_suspended": bool(row["is_suspended"]),
         "created_at": row["created_at"],
     }
+
+    if include_private:
+        answers_raw = row["questionnaire_answers"] if "questionnaire_answers" in keys else "{}"
+        try:
+            questionnaire_answers = json.loads(answers_raw or "{}")
+        except json.JSONDecodeError:
+            questionnaire_answers = {}
+        result["questionnaire_answers"] = questionnaire_answers
+
+    return result
 
 
 def log_event(conn: sqlite3.Connection, user_id: int | None, event_type: str, metadata: dict | None = None) -> None:

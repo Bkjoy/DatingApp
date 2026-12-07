@@ -19,6 +19,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -36,6 +42,10 @@ input,
 textarea,
 select {
   font-family: inherit;
+}
+
+button {
+  touch-action: manipulation;
 }
 
 .app-shell {
@@ -986,4 +996,217 @@ select {
 .compat-bar-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--secondary), var(--primary));
+}
+
+/* Responsive Form Rows & Filter Bar */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.form-grid-name {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+}
+
+.form-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.filter-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.filter-select {
+  width: 165px;
+}
+
+.filter-search {
+  width: 220px;
+}
+
+/* Mobile Bottom Tab Bar */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .navbar-inner {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .main-content {
+    padding: 16px 14px calc(86px + env(safe-area-inset-bottom));
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  .input,
+  .textarea,
+  .select {
+    font-size: 16px;
+  }
+
+  .card {
+    border-radius: 16px;
+  }
+
+  .auth-card {
+    padding: 22px 18px;
+  }
+
+  .profile-photo-wrap {
+    height: 300px;
+  }
+
+  .profile-card-body {
+    padding: 16px;
+  }
+
+  .swipe-actions {
+    gap: 14px;
+  }
+
+  .circle-btn {
+    width: 54px;
+    height: 54px;
+  }
+
+  .circle-btn.like {
+    width: 64px;
+    height: 64px;
+  }
+
+  .form-grid-2,
+  .form-grid-3,
+  .form-grid-name,
+  .form-grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-bar {
+    width: 100%;
+  }
+
+  .filter-select,
+  .filter-search {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .likes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quiz-options-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .msg-wrap {
+    max-width: 86%;
+  }
+
+  .chat-header {
+    padding: 12px 14px;
+  }
+
+  .matches-sidebar {
+    max-height: 170px;
+  }
+
+  .chat-pane {
+    min-height: 390px;
+  }
+
+  .chat-messages {
+    padding: 14px;
+  }
+
+  .chat-input-bar {
+    padding: 10px 12px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-card {
+    padding: 20px 16px;
+  }
+
+  .toast-container {
+    top: 66px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .metric-card {
+    padding: 14px;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-bottom-btn {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mobile-bottom-btn.active {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .mobile-bottom-badge {
+    position: absolute;
+    top: 2px;
+    right: calc(50% - 18px);
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.62rem;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
 }

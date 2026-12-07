@@ -212,7 +212,7 @@ export default function ProfileView({ user, onUserUpdated, onGoDiscover, onOpenQ
           )}
 
           <form onSubmit={handleSave} style={{ display: "grid", gap: 14 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 12 }}>
+            <div className="form-grid-name">
               <label style={{ fontSize: "0.84rem", fontWeight: 600 }}>
                 Full Name *
                 <input
@@ -249,7 +249,7 @@ export default function ProfileView({ user, onUserUpdated, onGoDiscover, onOpenQ
               </label>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="form-grid-2">
               <label style={{ fontSize: "0.84rem", fontWeight: 600 }}>
                 Gender
                 <select
@@ -281,7 +281,7 @@ export default function ProfileView({ user, onUserUpdated, onGoDiscover, onOpenQ
               </label>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="form-grid-2">
               <label style={{ fontSize: "0.84rem", fontWeight: 600 }}>
                 City / Location *
                 <input
@@ -382,7 +382,7 @@ export default function ProfileView({ user, onUserUpdated, onGoDiscover, onOpenQ
                 <KeyRound size={16} color="#4f46e5" />
                 Change Login Password
               </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+              <div className="form-grid-3">
                 <input
                   className="input"
                   type="password"

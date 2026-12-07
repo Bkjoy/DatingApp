@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Ban, Flag, MessageCircle, Send, UserX, Wifi } from "lucide-react";
+import { Ban, ChevronDown, ChevronUp, Flag, Lock, MessageCircle, Send, Sparkles, UserX, Wifi } from "lucide-react";
 import { api, createChatSocket } from "../api";
 import ReportModal from "./ReportModal";
 
-function avatarFallback(name = "Student") {
-  const initials = (name[0] || "S").toUpperCase();
+function avatarFallback(name = "Member") {
+  const initials = (name[0] || "U").toUpperCase();
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#4f46e5'/><text x='50' y='58' text-anchor='middle' font-size='42' font-family='sans-serif' font-weight='700' fill='#fff'>${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -20,6 +20,12 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
   const [matches, setMatches] = useState([]);
   const [selectedMatchId, setSelectedMatchId] = useState(initialMatchId);
   const [messages, setMessages] = useState([]);
+  const [compatState, setCompatState] = useState({
+    compatibility_unlocked: false,
+    compatibility_status: "both_needed",
+    compatibility: null,
+  });
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const [draft, setDraft] = useState("");
   const [wsStatus, setWsStatus] = useState("connecting");
   const [loadingMatches, setLoadingMatches] = useState(true);
@@ -50,13 +56,37 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
     }
   }
 
+  async function syncMatchMessages(matchId) {
+    const res = await api.getMessages(matchId);
+    setMessages(res.messages || []);
+    setCompatState({
+      compatibility_unlocked: Boolean(res.compatibility_unlocked),
+      compatibility_status: res.compatibility_status || "both_needed",
+      compatibility: res.compatibility || null,
+    });
+    setMatches((prev) =>
+      prev.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              compatibility_unlocked: Boolean(res.compatibility_unlocked),
+              compatibility_status: res.compatibility_status || m.compatibility_status,
+              compatibility: res.compatibility || null,
+            }
+          : m
+      )
+    );
+  }
+
   useEffect(() => {
     refreshMatches(initialMatchId);
   }, [initialMatchId]);
 
   useEffect(() => {
+    setShowBreakdown(false);
     if (!selectedMatchId) {
       setMessages([]);
+      setCompatState({ compatibility_unlocked: false, compatibility_status: "both_needed", compatibility: null });
       return;
     }
 
@@ -64,16 +94,34 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
     api.getMessages(selectedMatchId).then((res) => {
       if (!cancelled) {
         setMessages(res.messages || []);
+        setCompatState({
+          compatibility_unlocked: Boolean(res.compatibility_unlocked),
+          compatibility_status: res.compatibility_status || "both_needed",
+          compatibility: res.compatibility || null,
+        });
       }
     });
 
     const ws = createChatSocket(
       selectedMatchId,
-      (incoming) => {
+      (incoming, frame) => {
         setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
         setMatches((prev) =>
           prev.map((m) => (m.id === incoming.match_id ? { ...m, last_message: incoming } : m))
         );
+        if (frame?.both_messaged) {
+          syncMatchMessages(selectedMatchId);
+        } else {
+          api.getMessages(selectedMatchId).then((res) => {
+            if (!cancelled) {
+              setCompatState({
+                compatibility_unlocked: Boolean(res.compatibility_unlocked),
+                compatibility_status: res.compatibility_status || "both_needed",
+                compatibility: res.compatibility || null,
+              });
+            }
+          });
+        }
       },
       (status) => {
         if (!cancelled) setWsStatus(status);
@@ -107,6 +155,11 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
       if (res.message) {
         setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       }
+      setCompatState({
+        compatibility_unlocked: Boolean(res.compatibility_unlocked),
+        compatibility_status: res.compatibility_status || "both_needed",
+        compatibility: res.compatibility || null,
+      });
     }
   }
 
@@ -138,11 +191,22 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
         <MessageCircle size={36} color="#e11d48" />
         <h3>No matches yet</h3>
         <p style={{ color: "var(--text-muted)", marginBottom: 0, lineHeight: 1.55 }}>
-          Head to Discover and like profiles you connect with. When someone likes you back, your private chat opens here!
+          Head to Discover or Suggested and like profiles you connect with. Once you match and both send a message,
+          your Compatibility % unlocks!
         </p>
       </div>
     );
   }
+
+  const compat = compatState.compatibility;
+  const lockMessage =
+    compatState.compatibility_status === "waiting_for_you"
+      ? `Reply to ${activeMatch?.partner?.name} to unlock your Compatibility %`
+      : compatState.compatibility_status === "waiting_for_partner"
+        ? `Waiting for ${activeMatch?.partner?.name} to message back to unlock Compatibility %`
+        : compatState.compatibility_status === "quiz_incomplete"
+          ? "Complete the 26 compatibility questions to unlock Compatibility %"
+          : "Both of you send a message to unlock your Compatibility %";
 
   return (
     <div>
@@ -171,7 +235,14 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
                   alt={m.partner.name}
                 />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: "0.94rem" }}>{m.partner.name}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontWeight: 700, fontSize: "0.94rem" }}>{m.partner.name}</span>
+                    {m.compatibility_unlocked && m.compatibility && (
+                      <span className="pill-verified" style={{ padding: "2px 7px", fontSize: "0.7rem" }}>
+                        {m.compatibility.match_percentage}%
+                      </span>
+                    )}
+                  </div>
                   <div
                     style={{
                       fontSize: "0.8rem",
@@ -231,7 +302,7 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button
                   type="button"
                   className="btn btn-ghost"
@@ -260,6 +331,70 @@ export default function ChatView({ currentUser, initialMatchId = null, onMatches
                   Unmatch
                 </button>
               </div>
+            </div>
+
+            {/* Compatibility Bar (Unlocked only after liking & both messaging) */}
+            <div
+              style={{
+                padding: "10px 16px",
+                borderBottom: "1px solid var(--border)",
+                background: compatState.compatibility_unlocked ? "#fff5f7" : "var(--surface-muted)",
+              }}
+            >
+              {compatState.compatibility_unlocked && compat ? (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem", fontWeight: 700 }}>
+                      <Sparkles size={16} color="#e11d48" />
+                      <span>{compat.match_percentage}% Compatible</span>
+                      <span style={{ fontWeight: 500, color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                        · {compat.exact_matches_count}/26 answers aligned
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: "4px 9px", fontSize: "0.78rem", background: "#fff" }}
+                      onClick={() => setShowBreakdown((s) => !s)}
+                    >
+                      Details
+                      {showBreakdown ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  </div>
+
+                  {showBreakdown && (
+                    <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                      {compat.matched_highlights?.length > 0 && (
+                        <div className="tags-row" style={{ marginTop: 0 }}>
+                          {compat.matched_highlights.map((h) => (
+                            <span key={h} className="tag shared" style={{ fontSize: "0.75rem" }}>
+                              {h}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="form-grid-2" style={{ gap: 8 }}>
+                        {Object.entries(compat.section_scores || {}).map(([sec, score]) => (
+                          <div key={sec}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", fontWeight: 600 }}>
+                              <span>{sec}</span>
+                              <span>{score}%</span>
+                            </div>
+                            <div className="compat-bar-track">
+                              <div className="compat-bar-fill" style={{ width: `${score}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                  <Lock size={14} />
+                  <span>{lockMessage}</span>
+                </div>
+              )}
             </div>
 
             <div className="chat-messages">

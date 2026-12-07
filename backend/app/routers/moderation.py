@@ -13,6 +13,7 @@ from ..config import get_runtime_site_settings
 from ..database import UPLOADS_DIR, db_session, log_event, serialize_user
 from ..models import AdminUserCreate, AdminUserUpdate, ReportCreate, ReportResolve, SiteSettingsUpdate
 from ..owner_auth import hash_password, require_owner
+from ..questionnaire import compute_compatibility
 
 router = APIRouter(prefix="/api", tags=["moderation"])
 
@@ -425,3 +426,63 @@ def update_site_settings(payload: SiteSettingsUpdate, owner: dict = Depends(requ
             )
         log_event(conn, owner.get("id"), "site_settings_updated", updates)
         return {"site_settings": get_runtime_site_settings(conn)}
+
+
+@router.get("/admin/compatibility")
+def admin_compatibility_matrix(owner: dict = Depends(require_owner)) -> dict:
+    """Owner-only endpoint returning compatibility percentages across all users who completed the quiz."""
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM users
+            WHERE is_admin = 0 AND questionnaire_completed = 1
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+        match_rows = conn.execute(
+            """
+            SELECT m.id, m.user1_id, m.user2_id,
+                   (SELECT COUNT(DISTINCT msg.sender_id) FROM messages msg WHERE msg.match_id = m.id) AS distinct_senders
+            FROM matches m
+            """
+        ).fetchall()
+
+    match_map: dict[tuple[int, int], bool] = {}
+    for m in match_rows:
+        u1, u2 = sorted((m["user1_id"], m["user2_id"]))
+        match_map[(u1, u2)] = m["distinct_senders"] >= 2
+
+    completed_users = []
+    answers_by_id: dict[int, dict] = {}
+    for r in rows:
+        user_obj = serialize_user(r)
+        completed_users.append(user_obj)
+        try:
+            answers_by_id[r["id"]] = json.loads(r["questionnaire_answers"] or "{}")
+        except json.JSONDecodeError:
+            answers_by_id[r["id"]] = {}
+
+    pairs = []
+    for i in range(len(completed_users)):
+        for j in range(i + 1, len(completed_users)):
+            ua = completed_users[i]
+            ub = completed_users[j]
+            compat = compute_compatibility(answers_by_id[ua["id"]], answers_by_id[ub["id"]])
+            key = tuple(sorted((ua["id"], ub["id"])))
+            pairs.append(
+                {
+                    "user_a": ua,
+                    "user_b": ub,
+                    "match_percentage": compat["match_percentage"],
+                    "answer_match_percentage": compat["answer_match_percentage"],
+                    "exact_matches_count": compat["exact_matches_count"],
+                    "matched_highlights": compat["matched_highlights"],
+                    "section_scores": compat["section_scores"],
+                    "is_matched": key in match_map,
+                    "both_messaged": match_map.get(key, False),
+                }
+            )
+
+    pairs.sort(key=lambda item: (item["match_percentage"], item["exact_matches_count"]), reverse=True)
+    return {"completed_users": completed_users, "pairs": pairs}

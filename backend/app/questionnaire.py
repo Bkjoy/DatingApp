@@ -300,3 +300,64 @@ def compute_compatibility(answers_a: dict[str, str], answers_b: dict[str, str]) 
         "matched_highlights": unique_highlights,
         "section_scores": section_scores,
     }
+
+
+def get_match_compatibility(conn, match_id: int, viewer_id: int) -> dict:
+    """Unlock compatibility percentage only after both matched users have sent at least one message."""
+    import json
+
+    match_row = conn.execute(
+        "SELECT user1_id, user2_id FROM matches WHERE id = ?",
+        (match_id,),
+    ).fetchone()
+    if not match_row:
+        return {"compatibility_unlocked": False, "compatibility_status": "not_found", "compatibility": None}
+
+    u1, u2 = match_row["user1_id"], match_row["user2_id"]
+    if viewer_id not in (u1, u2):
+        return {"compatibility_unlocked": False, "compatibility_status": "forbidden", "compatibility": None}
+
+    partner_id = u2 if viewer_id == u1 else u1
+    sender_rows = conn.execute(
+        "SELECT DISTINCT sender_id FROM messages WHERE match_id = ?",
+        (match_id,),
+    ).fetchall()
+    senders = {r["sender_id"] for r in sender_rows}
+
+    viewer_sent = viewer_id in senders
+    partner_sent = partner_id in senders
+
+    if not (viewer_sent and partner_sent):
+        if viewer_sent:
+            status_code = "waiting_for_partner"
+        elif partner_sent:
+            status_code = "waiting_for_you"
+        else:
+            status_code = "both_needed"
+        return {"compatibility_unlocked": False, "compatibility_status": status_code, "compatibility": None}
+
+    users_rows = conn.execute(
+        "SELECT id, questionnaire_completed, questionnaire_answers FROM users WHERE id IN (?, ?)",
+        (viewer_id, partner_id),
+    ).fetchall()
+    by_id = {r["id"]: r for r in users_rows}
+    viewer_row = by_id.get(viewer_id)
+    partner_row = by_id.get(partner_id)
+
+    if not viewer_row or not partner_row or not viewer_row["questionnaire_completed"] or not partner_row["questionnaire_completed"]:
+        return {"compatibility_unlocked": False, "compatibility_status": "quiz_incomplete", "compatibility": None}
+
+    try:
+        ans_a = json.loads(viewer_row["questionnaire_answers"] or "{}")
+    except json.JSONDecodeError:
+        ans_a = {}
+    try:
+        ans_b = json.loads(partner_row["questionnaire_answers"] or "{}")
+    except json.JSONDecodeError:
+        ans_b = {}
+
+    return {
+        "compatibility_unlocked": True,
+        "compatibility_status": "unlocked",
+        "compatibility": compute_compatibility(ans_a, ans_b),
+    }

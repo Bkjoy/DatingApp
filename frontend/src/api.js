@@ -256,6 +256,8 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+
+  adminCompatibility: () => ownerRequest("/api/admin/compatibility"),
 };
 
 export function createChatSocket(matchId, onMessage, onStatus) {
@@ -282,7 +284,7 @@ export function createChatSocket(matchId, onMessage, onStatus) {
     try {
       const payload = JSON.parse(event.data);
       if (payload.type === "message" && payload.message) {
-        onMessage?.(payload.message);
+        onMessage?.(payload.message, payload);
       }
     } catch {
       // ignore malformed frames
