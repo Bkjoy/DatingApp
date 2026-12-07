@@ -71,3 +71,11 @@ if (FRONTEND_DIST / "assets").exists():
         if index_file.exists():
             return FileResponse(index_file)
         return {"detail": "Frontend build not found"}
+    
+
+    @app.get("/")
+    def home():
+        return{
+            "status":"success",
+            "message":"dating app api is running"
+        }
