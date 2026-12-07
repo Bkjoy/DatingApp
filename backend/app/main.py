@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -60,6 +60,19 @@ def health_check() -> dict:
 
 # Production static serving when frontend/dist has been built
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Serve built favicon if available, avoiding 404 log noise."""
+    for name in ("favicon.ico", "favicon.svg"):
+        icon = FRONTEND_DIST / name
+        if icon.is_file():
+            media = "image/svg+xml" if name.endswith(".svg") else "image/x-icon"
+            return FileResponse(icon, media_type=media)
+    return Response(status_code=204)
+
+
 if (FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="frontend-assets")
 
@@ -77,11 +90,10 @@ if (FRONTEND_DIST / "assets").exists():
         if index_file.exists():
             return FileResponse(index_file)
         raise HTTPException(status_code=404, detail="Frontend build not found")
-    
-
+else:
     @app.get("/")
     def home():
-        return{
-            "status":"success",
-            "message":"dating app api is running"
+        return {
+            "status": "success",
+            "message": "Spark API is running. Run `npm --prefix frontend run build` to serve the web UI.",
         }
