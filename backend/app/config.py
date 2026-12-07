@@ -40,13 +40,21 @@ def load_settings() -> Settings:
     """Load current runtime settings from environment variables."""
     tagline = os.getenv("SITE_TAGLINE", "").strip() or os.getenv("COLLEGE_NAME", "").strip()
     domains_raw = os.getenv("ALLOWED_EMAIL_DOMAINS", "").strip() or os.getenv("ALLOWED_EDU_DOMAINS", "").strip()
+    cors_origins = [
+        o.strip()
+        for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+        if o.strip()
+    ]
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_url and render_url not in cors_origins:
+        cors_origins.append(render_url)
 
     return Settings(
         app_name=os.getenv("APP_NAME", "Spark").strip() or "Spark",
         site_tagline=tagline,
         allowed_email_domains=_split_csv(domains_raw),
         admin_emails=_split_csv(os.getenv("ADMIN_EMAILS", "")),
-        cors_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()],
+        cors_origins=cors_origins,
         smtp_host=os.getenv("SMTP_HOST", "").strip(),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_user=os.getenv("SMTP_USER", "").strip(),

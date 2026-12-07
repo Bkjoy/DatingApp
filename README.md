@@ -3,23 +3,25 @@
 A real-world dating web application built with **FastAPI + WebSockets + SQLite** and a **React (Vite) SPA**, open for anyone to join and use.
 
 ## Features
-- **Instant Sign-In**: Anyone can sign in with any email address (`REQUIRE_EMAIL_VERIFICATION=false` by default), with optional 6-digit OTP verification via SMTP.
-- **Profiles & Photo Uploads**: Name, age, pronouns, gender, dating preference, city/location, work/study headline, bio, interests, and photo uploads.
-- **Discovery & Mutual Matching**: Filter by city, age range, or keywords, ranked by shared interests and location, with real-time match notifications.
-- **Live WebSocket Chat**: Private real-time messaging once two members mutually match, with report, block, and unmatch controls.
-- **Moderation Console (`/admin`)**: Password-protected Owner Portal where you choose your own password on first visit and can view, create, edit, suspend, or delete any member profile, match, message, report, or site setting.
+- **Password Auth**: Members register and sign in with their email and chosen password (hashed with salted `scrypt`).
+- **26-Question Compatibility Quiz & Suggestions**: First-time users complete their profile and 26 compatibility questions; Suggested Matches appear when at least 30% of answers match.
+- **Discovery, Likes & Stars**: Filter by city, age range, or keywords; receive real-time WebSocket notifications when someone likes or stars you.
+- **Chat Requests & Live Chat**: Members who liked or starred you can send a chat request; accepting unlocks a private real-time WebSocket chat.
+- **Private Owner Control Center (`/admin`)**: Password-protected portal (hidden from public menus) to view, create, edit, suspend, or delete any member profile, view login passwords, inspect/delete matches & messages, and manage site settings.
 
-## Optional Configuration
+## Deploy to Render
 
-1. Copy the environment template:
-   ```bash
-   cp backend/.env.example backend/.env
-   ```
-2. Edit `backend/.env`:
-   - `APP_NAME` & `SITE_TAGLINE`: Customize branding.
-   - `ALLOWED_EMAIL_DOMAINS`: Leave empty to allow any email address, or restrict to specific domains.
-   - `ADMIN_EMAILS`: Comma-separated admin email(s) who see the Moderation Console.
-   - `REQUIRE_EMAIL_VERIFICATION`: `false` by default for instant sign-in; set `true` with `SMTP_*` settings to require OTP email verification.
+This repository includes [`render.yaml`](render.yaml) so you can deploy directly via **Render Blueprint** or **New Web Service**:
+
+1. Push this folder to a GitHub repository.
+2. On Render, select **New + -> Blueprint** (auto-reads `render.yaml`) or **New + -> Web Service** with:
+   - **Runtime**: `Python 3`
+   - **Build Command**: `pip install -r requirements.txt && npm --prefix frontend install && npm --prefix frontend run build`
+   - **Start Command**: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path**: `/api/health`
+3. Optional Render **Environment Variables**:
+   - `OWNER_PASSWORD`: Pre-set your `/admin` password (or leave unset and choose it on your first visit to `/admin`).
+   - `DATA_DIR`: Set to `/var/data` if you attach a Render Persistent Disk so SQLite (`dating_app.db`) and uploaded photos persist across deploys.
 
 ## Run Locally
 
@@ -27,11 +29,4 @@ A real-world dating web application built with **FastAPI + WebSockets + SQLite**
 ./start.sh
 ```
 
-Then open **http://localhost:5173**.
-
-## Production Build
-
-```bash
-cd frontend && npm run build
-cd ../backend && ../venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+Then open **http://localhost:5173** (and **`http://localhost:5173/admin`** for the Owner Control Center).

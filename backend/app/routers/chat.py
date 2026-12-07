@@ -115,7 +115,16 @@ async def websocket_chat(
     await room_manager.connect(match_id, websocket)
     try:
         while True:
-            data = await websocket.receive_json()
+            raw = await websocket.receive_text()
+            if raw == "ping":
+                continue
+            try:
+                import json
+                data = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(data, dict):
+                continue
             text = str(data.get("body", "")).strip()
             if not text:
                 continue

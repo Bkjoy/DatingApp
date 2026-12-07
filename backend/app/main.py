@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -58,19 +58,25 @@ def health_check() -> dict:
     return {"status": "ok", "service": f"{settings.app_name} API"}
 
 
-# Optional production static serving when frontend/dist has been built
+# Production static serving when frontend/dist has been built
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 if (FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="frontend-assets")
 
     @app.get("/{full_path:path}")
     def serve_spa(full_path: str):
-        if full_path.startswith(("api/", "uploads/", "ws/")):
-            return {"detail": "Not found"}
+        if full_path.startswith(("api/", "uploads/", "ws/")) or full_path in {"api", "uploads", "ws"}:
+            raise HTTPException(status_code=404, detail="Not found")
+
+        if full_path:
+            candidate = (FRONTEND_DIST / full_path).resolve()
+            if candidate.is_relative_to(FRONTEND_DIST.resolve()) and candidate.is_file():
+                return FileResponse(candidate)
+
         index_file = FRONTEND_DIST / "index.html"
         if index_file.exists():
             return FileResponse(index_file)
-        return {"detail": "Frontend build not found"}
+        raise HTTPException(status_code=404, detail="Frontend build not found")
     
 
     @app.get("/")

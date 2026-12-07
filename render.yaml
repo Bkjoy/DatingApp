@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: spark-dating-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && npm --prefix frontend install && npm --prefix frontend run build
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_NAME
+        value: Spark
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "false"
+      - key: OWNER_PASSWORD
+        sync: false
+    # Optional: if using a paid Render plan with a Persistent Disk mounted at /var/data,
+    # add DATA_DIR=/var/data to envVars and uncomment the disk block below so SQLite & uploads persist.
+    # disk:
+    #   name: spark-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

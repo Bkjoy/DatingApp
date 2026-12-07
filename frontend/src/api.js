@@ -263,9 +263,20 @@ export function createChatSocket(matchId, onMessage, onStatus) {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const wsUrl = `${proto}//${window.location.host}/ws/chat/${matchId}?token=${encodeURIComponent(token)}`;
   const ws = new WebSocket(wsUrl);
+  let heartbeat = null;
 
-  ws.onopen = () => onStatus?.("connected");
-  ws.onclose = () => onStatus?.("closed");
+  ws.onopen = () => {
+    onStatus?.("connected");
+    heartbeat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send("ping");
+      }
+    }, 25000);
+  };
+  ws.onclose = () => {
+    if (heartbeat) clearInterval(heartbeat);
+    onStatus?.("closed");
+  };
   ws.onerror = () => onStatus?.("error");
   ws.onmessage = (event) => {
     try {
@@ -286,7 +297,18 @@ export function createNotificationSocket(onNotification) {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const wsUrl = `${proto}//${window.location.host}/ws/notifications?token=${encodeURIComponent(token)}`;
   const ws = new WebSocket(wsUrl);
+  let heartbeat = null;
 
+  ws.onopen = () => {
+    heartbeat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send("ping");
+      }
+    }, 25000);
+  };
+  ws.onclose = () => {
+    if (heartbeat) clearInterval(heartbeat);
+  };
   ws.onmessage = (event) => {
     try {
       const payload = JSON.parse(event.data);
